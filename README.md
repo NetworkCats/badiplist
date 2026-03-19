@@ -8,16 +8,6 @@ A Go program that scrapes IP addresses from multiple open proxy sources, merges 
 
 The list is published daily as a GitHub Release.
 
-## How It Works
-
-1. Fetches all sources concurrently.
-2. Strips protocol prefixes (`http://`, `socks5://`, etc.) and port numbers from each line.
-3. Validates each result with Go's `net.ParseIP` and discards anything invalid.
-4. Deduplicates and sorts the IPs.
-5. Writes the final list to `badiplist.txt`.
-
-If a source is unreachable, it is skipped with a warning. The program continues as long as at least one source returns results.
-
 ## Usage
 
 ```
@@ -29,10 +19,10 @@ The output file `badiplist.txt` will be created in the current directory.
 
 ## Automation
 
-A GitHub Actions workflow runs daily at 01:00 UTC. It builds the program, runs it, and publishes `badiplist.txt` as a GitHub Release. Only the two most recent releases are kept.
-
-The workflow can also be triggered manually via `workflow_dispatch`.
+A GitHub Actions workflow runs daily at 01:00 UTC. It builds the program, runs it, and publishes `badiplist.txt` as a GitHub Release. 
 
 ## License
 
-This project is provided as-is for research purposes.
+<a href="http://www.wtfpl.net/"><img
+       src="http://www.wtfpl.net/wp-content/uploads/2012/12/wtfpl-badge-4.png"
+       width="80" height="15" alt="WTFPL" /></a>
