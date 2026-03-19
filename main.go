@@ -59,6 +59,27 @@ func main() {
 		}(src)
 	}
 
+	// Fetch VPNGate server list (CSV format, needs dedicated parser).
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+
+		vpnGateURL := "https://www.vpngate.net/api/iphone/"
+		found, err := fetchVPNGate(client, vpnGateURL)
+		if err != nil {
+			log.Printf("WARN: failed to fetch %s: %v", vpnGateURL, err)
+			return
+		}
+
+		mu.Lock()
+		for _, ip := range found {
+			ips[ip] = struct{}{}
+		}
+		mu.Unlock()
+
+		log.Printf("OK: %s -> %d IPs", vpnGateURL, len(found))
+	}()
+
 	wg.Wait()
 
 	if len(ips) == 0 {
@@ -148,6 +169,50 @@ func extractIP(line string) string {
 	}
 
 	return ip.String()
+}
+
+// fetchVPNGate downloads the VPNGate server list CSV and returns extracted IPs.
+// The API returns CSV with the IP address in the second column (index 1).
+// Lines starting with '*' or '#' are skipped.
+func fetchVPNGate(client *http.Client, url string) ([]string, error) {
+	resp, err := client.Get(url)
+	if err != nil {
+		return nil, fmt.Errorf("GET: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status %d", resp.StatusCode)
+	}
+
+	var ips []string
+	scanner := bufio.NewScanner(resp.Body)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "*") || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		fields := strings.SplitN(line, ",", 3)
+		if len(fields) < 2 {
+			continue
+		}
+
+		ip := net.ParseIP(strings.TrimSpace(fields[1]))
+		if ip == nil {
+			continue
+		}
+		if ip.IsUnspecified() || ip.IsLoopback() {
+			continue
+		}
+
+		ips = append(ips, ip.String())
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("reading body: %w", err)
+	}
+
+	return ips, nil
 }
 
 // writeFile writes the list of IPs to a file, one per line.
